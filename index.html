@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Divine Dogs — Pet Assistant</title>
+<style>
+:root{
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#eef0f6;--bg2:#dfe3ee;--card:#ffffff;--ink:#14161f;--mute:#5d6377;--line:#d4d8e4;--acc:#3a4bd6;--accink:#fff;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;--bg:#0c0e16;--bg2:#161a29;--card:#161a27;--ink:#e8ebf5;--mute:#8d94ab;--line:#262c40;--acc:#6f7dff;--accink:#0c0e16}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0c0e16;--bg2:#161a29;--card:#161a27;--ink:#e8ebf5;--mute:#8d94ab;--line:#262c40;--acc:#6f7dff;--accink:#0c0e16}
+html,body{height:100%;margin:0}
+body{background:transparent;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+.hint{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 18px);text-align:center;color:var(--mute);font-size:13px;letter-spacing:.04em;pointer-events:none}
+.hint b{color:var(--ink);font-weight:600}
+
+/* pet */
+.pet{position:fixed;left:0;top:0;width:170px;height:124px;z-index:20;cursor:grab;touch-action:none;will-change:transform;user-select:none}
+.pet.drag{cursor:grabbing;z-index:30}
+.pet svg{overflow:visible;display:block}
+.flip{width:100%;height:100%}
+.pet.b{--c:#16161e;--cf:#08080d;--ruff:#262735;--st:#4a4d68;--in:#3a3d52;--nose:#4b4e68;--mk:#e5121f;--eye:#fff0a0}
+.pet.w{--c:#f7f7fb;--cf:#d6d8e4;--ruff:#ffffff;--st:#8f94ae;--in:#c4c7d8;--nose:#15151c;--mk:#e5121f;--eye:#ffcf4a}
+.o{stroke:var(--st);stroke-width:1.3;stroke-linejoin:round}
+.say{position:absolute;bottom:100%;left:50%;transform:translate(-50%,6px);max-width:220px;width:max-content;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:7px 11px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.25);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
+.say.on{opacity:1;transform:translate(-50%,-2px)}
+.z{position:absolute;right:6px;top:-14px;font-weight:700;color:var(--mute);letter-spacing:.2em;opacity:0;pointer-events:none}
+.pet.sleep .z{opacity:1;animation:zz 2s ease-in-out infinite}
+@keyframes zz{50%{transform:translateY(-6px)}}
+.dog{animation:bob 2.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.sq{transform-origin:110px 140px;transition:transform .5s}
+.pet.sleep .sq{transform:scaleY(.8)}
+.pet.hop .dog{animation:hop .5s ease-out 2}
+@keyframes hop{40%{transform:translateY(-28px)}}
+.leg rect,.leg ellipse{fill:var(--c)}.leg.far rect,.leg.far ellipse{fill:var(--cf)}
+.pet.walk .A{animation:swing .62s ease-in-out infinite}
+.pet.walk .B{animation:swing .62s ease-in-out infinite -.31s}
+@keyframes swing{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(24deg)}}
+.tail{transform-origin:54px 80px;animation:wag 1.6s ease-in-out infinite}
+.pet.walk .tail{animation-duration:.7s}
+@keyframes wag{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
+.head{transform-origin:160px 72px}
+.eye{filter:drop-shadow(0 0 2px var(--eye))}
+.shut{display:none}
+.pet.sleep .eye,.pet.sleep .pupil{display:none}.pet.sleep .shut{display:block}
+/* scruff hang: held by the neck, body dangling, legs limp, tail drooping */
+.pet.drag .hang{transform-origin:160px 72px;animation:pend 1.5s ease-in-out infinite}
+@keyframes pend{0%,100%{transform:rotate(-74deg)}50%{transform:rotate(-58deg)}}
+.pet.drag .head{transform:rotate(46deg)}
+.pet.drag .leg{transform:rotate(66deg);animation:dang 1.5s ease-in-out infinite}
+.pet.drag .B{animation-delay:-.45s}
+@keyframes dang{0%,100%{transform:rotate(78deg)}50%{transform:rotate(54deg)}}
+.pet.drag .tail{animation:none;transform:rotate(-85deg)}
+
+/* panel */
+#panel{position:fixed;right:calc(env(safe-area-inset-right,0px) + 16px);bottom:calc(env(safe-area-inset-bottom,0px) + 16px);width:min(340px,calc(100vw - 32px));max-height:72vh;display:none;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,.35);z-index:10;overflow:hidden}
+#panel.open{display:flex}
+.head{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.head strong{font-size:14px;letter-spacing:.03em}.head small{color:var(--mute);display:block;font-size:12px}
+.head button{background:none;border:0;color:var(--mute);font-size:20px;cursor:pointer}
+.head .zbtn{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;margin-left:auto;color:var(--ink)}
+.head .zbtn.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;padding:9px 0;color:var(--mute);font:inherit;font-size:13px;cursor:pointer;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--acc)}
+.pane{display:none;padding:14px;overflow:auto}.pane.on{display:block}
+.row{display:flex;gap:8px}
+input[type=text],textarea{flex:1;min-width:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit}
+textarea{width:100%;box-sizing:border-box;min-height:150px;resize:vertical}
+.btn{background:var(--acc);color:var(--accink);border:0;border-radius:10px;padding:9px 13px;font:inherit;font-weight:600;cursor:pointer}
+.btn.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+ul{list-style:none;margin:12px 0 0;padding:0}
+li{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--line)}
+li span{flex:1;word-break:break-word}li.done span{color:var(--mute);text-decoration:line-through}
+li button{background:none;border:0;color:var(--mute);font-size:18px;cursor:pointer}
+.meta{color:var(--mute);font-size:12px;margin-top:10px}
+#tdisp{font-size:46px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;margin:6px 0 14px}
+.presets{display:flex;gap:8px;justify-content:center;margin-bottom:14px}
+.ctl{display:flex;gap:8px;justify-content:center}
+</style>
+</head>
+<body>
+
+<div id="dogs"></div>
+
+<div id="panel" role="dialog" aria-label="Assistant">
+  <div class="head"><div><strong>Divine Dogs · Assistant</strong><small id="clock"></small></div><button id="zz" class="zbtn" title="Put the dogs to sleep where they stand (Ctrl+Alt+S)">😴 Sleep</button><button id="close" aria-label="Close">×</button></div>
+  <div class="tabs">
+    <button class="on" data-tab="tasks">Tasks</button><button data-tab="timer">Focus</button><button data-tab="notes">Notes</button><button data-tab="search">Search</button>
+  </div>
+  <div class="pane on" id="p-tasks">
+    <div class="row"><input type="text" id="tin" placeholder="Add a task…" maxlength="120"><button class="btn" id="tadd">Add</button></div>
+    <ul id="tl"></ul><div class="meta" id="tcount"></div>
+  </div>
+  <div class="pane" id="p-timer">
+    <div id="tdisp">25:00</div>
+    <div class="presets"><button class="btn ghost" data-m="5">5 min</button><button class="btn ghost" data-m="15">15 min</button><button class="btn ghost" data-m="25">25 min</button></div>
+    <div class="ctl"><button class="btn" id="tgo">Start</button><button class="btn ghost" id="trs">Reset</button></div>
+  </div>
+  <div class="pane" id="p-notes">
+    <textarea id="nt" placeholder="Jot something down, sir…"></textarea><div class="meta">Saved automatically in this browser.</div>
+  </div>
+  <div class="pane" id="p-search">
+    <div class="row"><input type="text" id="sq-in" placeholder="Search the web…"><button class="btn" id="sgo">Go</button></div>
+    <div class="meta">Opens results in a new tab.</div>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const SW=()=>window.innerWidth>300?window.innerWidth:screen.availWidth,SH=()=>window.innerHeight>200?window.innerHeight:screen.availHeight;
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- pets ---------- */
+const panel=$('#panel'),W=170,H=124,NX=124,NY=56;
+const chatter=["At your service, sir.","All systems nominal.","Shall I queue up a task for you?","Might I suggest a short break, sir?","Standing by.","Perimeter secure, sir.","A focus session may be in order."];
+const leg=(cx,c)=>`<g class="leg ${c}" style="transform-origin:${cx}px 98px"><rect class="o" x="${cx-6}" y="96" width="12" height="42" rx="6"/><ellipse class="o" cx="${cx}" cy="138" rx="9" ry="4.5"/></g>`;
+const dogSVG=`<svg viewBox="0 0 220 160" width="170" height="124" xmlns="http://www.w3.org/2000/svg">
+<ellipse cx="108" cy="147" rx="62" ry="6" fill="#000" opacity=".28"/>
+<g class="dog"><g class="sq"><g class="hang">
+${leg(60,'A far')}${leg(124,'B far')}
+<path class="tail o" d="M52,80 C34,80 18,66 20,42 C21,32 26,26 32,22 C31,38 38,52 56,66Z" fill="var(--c)"/>
+<path class="o" d="M52,84 C52,66 78,62 104,64 C126,66 138,70 146,76 L152,100 C142,110 122,104 100,106 C80,108 62,108 54,98Z" fill="var(--c)"/>
+${leg(80,'B near')}${leg(142,'A near')}
+<g class="head">
+<path d="M128,68 L158,56 L170,88 L138,100Z" fill="var(--c)"/>
+<path class="o" d="M138,56 L144,44 L149,54 L157,41 L160,53 L171,46 L169,60 L162,88 L148,106 L136,88 L142,80 L133,70Z" fill="var(--ruff)"/>
+<path class="o" d="M176,48 L194,14 L198,56Z" fill="var(--cf)"/>
+<path class="o" d="M153,60 L157,16 L180,50Z" fill="var(--c)"/>
+<path d="M159,46 L160,27 L171,45Z" fill="var(--in)"/>
+<path class="o" d="M146,66 C146,50 160,44 172,46 C186,48 192,56 196,62 C204,64 211,68 211,74 C209,83 196,85 188,85 C176,86 168,86 160,84 C150,80 146,74 146,66Z" fill="var(--c)"/>
+<path d="M180,47.5 Q185,52.5 180,58 Q175,52.5 180,47.5Z" fill="var(--mk)"/>
+<ellipse cx="208" cy="71" rx="4.5" ry="3.5" fill="var(--nose)"/>
+<path d="M190,80 Q199,83 207,78" fill="none" stroke="var(--st)" stroke-width="1.6" stroke-linecap="round"/>
+<path class="eye" d="M175,65 Q182,59 190,64 Q182,69 175,65Z" fill="var(--eye)"/>
+<ellipse class="pupil" cx="183" cy="64.5" rx="1.8" ry="3" fill="#0a0a0f"/>
+<path class="shut" d="M175,65 Q182,69 190,65" fill="none" stroke="var(--st)" stroke-width="2" stroke-linecap="round"/>
+<path d="M173,60.5 L192,63" stroke="var(--st)" stroke-width="2.4" stroke-linecap="round"/>
+</g></g></g></g></svg>`;
+
+const area=()=>{const r=(panel.classList.contains('open')&&SW()>720)?360:0;return{mx:Math.max(0,SW()-W-r-10),my:Math.max(40,SH()-H-16)}};
+const clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
+const dogs=[];let sleepAll=false;
+
+class Dog{
+  constructor(c,x,y){
+    Object.assign(this,{c,x,y,tx:x,ty:y,dir:1,state:'idle',wait:1+Math.random()*2,drag:false,sT:0,mood:15+Math.random()*20});
+    const el=this.el=document.createElement('div');el.className='pet '+c;
+    el.innerHTML='<div class="say"></div><div class="z">Z z z</div><div class="flip">'+dogSVG+'</div>';
+    $('#dogs').append(el);this.bub=el.querySelector('.say');this.flip=el.querySelector('.flip');this.bind();
+  }
+  set(s,t){this.state=s;this.wait=t||0;this.el.classList.toggle('walk',s==='walk');this.el.classList.toggle('sleep',s==='sleep')}
+  say(t,ms=3800){this.bub.textContent=t;this.bub.classList.add('on');clearTimeout(this.sT);this.sT=setTimeout(()=>this.bub.classList.remove('on'),ms)}
+  hop(){this.el.classList.add('hop');setTimeout(()=>this.el.classList.remove('hop'),1100)}
+  pick(){
+    const a=area(),p=dogs[0];
+    if(this.c==='w'&&p&&Math.random()<.55){this.tx=clamp(p.x+(Math.random()-.5)*280,10,a.mx);this.ty=clamp(p.y+(Math.random()-.5)*150,50,a.my)}
+    else{this.tx=20+Math.random()*(a.mx-20);this.ty=50+Math.random()*(a.my-50)}
+    this.set('walk');
+  }
+  bind(){
+    const el=this.el;let st=null,mv=false;
+    const end=()=>{
+      if(this.drag){this.drag=false;el.classList.remove('drag');this.set(sleepAll?'sleep':'idle',sleepAll?9e9:2.5);this.say(sleepAll?"Back to sleep, sir.":"Thank you, sir. Resuming patrol.")}
+      else if(st){this.set(sleepAll?'sleep':'idle',sleepAll?9e9:4);togglePanel()}
+      st=null;
+    };
+    el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);st={x:e.clientX,y:e.clientY};mv=false});
+    el.addEventListener('pointermove',e=>{
+      if(!st)return;
+      if(!mv&&Math.hypot(e.clientX-st.x,e.clientY-st.y)>6){mv=true;this.drag=true;el.classList.add('drag');this.set('idle',9e9);this.say("Unhand me, sir. Have some dignity.",2600)}
+      if(this.drag){this.x=e.clientX-(this.dir>0?NX:W-NX);this.y=e.clientY-NY}
+    });
+    el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  }
+  update(dt){
+    if(!isFinite(this.x)||!isFinite(this.y)){this.x=SW()/2;this.y=SH()/2}
+    if(!this.drag){
+      if(this.state==='walk'){
+        const dx=this.tx-this.x,dy=this.ty-this.y,d=Math.hypot(dx,dy);
+        if(d<4)this.set('idle',2+Math.random()*3);
+        else{const s=Math.min(d,(this.c==='b'?78:70)*dt);this.x+=dx/d*s;this.y+=dy/d*s;if(Math.abs(dx)>3)this.dir=dx>0?1:-1}
+      }else{
+        this.wait-=dt;
+        if(this.wait<=0){this.state==='sleep'||Math.random()>.18?this.pick():this.set('sleep',7+Math.random()*6)}
+      }
+      this.mood-=dt;
+      if(this.mood<=0){this.mood=24+Math.random()*20;if(this.state!=='sleep'&&!panel.classList.contains('open'))this.say(chatter[Math.floor(Math.random()*chatter.length)])}
+    }
+    const a=area();
+    this.x=clamp(this.x,0,(this.drag||sleepAll)?SW()-W:a.mx);this.y=clamp(this.y,30,this.drag?SH()-90:a.my);
+    this.el.style.transform='translate('+this.x.toFixed(1)+'px,'+this.y.toFixed(1)+'px)';
+    this.flip.style.transform='scaleX('+this.dir+')';
+  }
+}
+const say=(t,ms)=>dogs[Math.random()<.65?0:1].say(t,ms);
+const hop=()=>dogs.forEach(d=>d.hop());
+const pick=()=>{if(!sleepAll)dogs.forEach(d=>d.pick())};
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000))||.016;last=now;dogs.forEach(d=>d.update(dt));if(!window.native)requestAnimationFrame(frame)}
+
+/* ---------- panel ---------- */
+function togglePanel(force){
+  const open=force!==undefined?force:!panel.classList.contains('open');
+  panel.classList.toggle('open',open);
+  if(open){say("How may I assist, sir?");if(SW()>720){pick()}}
+}
+$('#close').onclick=()=>togglePanel(false);
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(o=>o.classList.toggle('on',o===b));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+b.dataset.tab));
+});
+function clock(){const d=new Date();$('#clock').textContent=d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'short'})+' · '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
+clock();setInterval(clock,15000);
+
+/* tasks */
+let tasks=store.get('totality_tasks',[]);
+function saveTasks(){store.set('totality_tasks',tasks);renderTasks()}
+function renderTasks(){
+  const ul=$('#tl');ul.textContent='';
+  tasks.forEach((t,i)=>{
+    const li=document.createElement('li');if(t.d)li.className='done';
+    const cb=document.createElement('input');cb.type='checkbox';cb.checked=t.d;
+    cb.onchange=()=>{t.d=cb.checked;saveTasks();if(t.d&&tasks.every(k=>k.d)){say("All tasks complete, sir. Splendid work.");hop()}};
+    const sp=document.createElement('span');sp.textContent=t.t;
+    const del=document.createElement('button');del.textContent='×';del.setAttribute('aria-label','Delete');del.onclick=()=>{tasks.splice(i,1);saveTasks()};
+    li.append(cb,sp,del);ul.append(li);
+  });
+  const n=tasks.filter(k=>!k.d).length;
+  $('#tcount').textContent=tasks.length?n+' pending':'Nothing on the list, sir.';
+}
+function addTask(){const v=$('#tin').value.trim();if(!v)return;tasks.unshift({t:v,d:false});$('#tin').value='';saveTasks();say("Task logged, sir.")}
+$('#tadd').onclick=addTask;$('#tin').addEventListener('keydown',e=>{if(e.key==='Enter')addTask()});
+renderTasks();
+
+/* focus timer */
+let left=25*60,end=0,tick=null;
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+const showT=()=>{$('#tdisp').textContent=fmt(Math.max(0,Math.ceil(left)))};
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=660;g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.7);o.start();o.stop(a.currentTime+.7)}catch(e){}}
+function stopT(){clearInterval(tick);tick=null;$('#tgo').textContent='Start'}
+function startT(){
+  if(tick)return;if(left<=0)left=25*60;
+  end=Date.now()+left*1000;$('#tgo').textContent='Pause';say("Timer running. I shall keep watch.");
+  tick=setInterval(()=>{left=(end-Date.now())/1000;if(left<=0){left=0;stopT();showT();beep();say("Time is up, sir. A well-earned pause.",6000);hop()}else showT()},250);
+}
+$('#tgo').onclick=()=>tick?stopT():startT();
+$('#trs').onclick=()=>{stopT();left=25*60;showT()};
+document.querySelectorAll('.presets button').forEach(b=>b.onclick=()=>{stopT();left=b.dataset.m*60;showT()});
+
+/* notes */
+$('#nt').value=store.get('totality_notes','');
+$('#nt').addEventListener('input',e=>store.set('totality_notes',e.target.value));
+
+/* search */
+function go(){const q=$('#sq-in').value.trim();if(!q)return;say("Searching now, sir.");window.open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank','noopener')}
+$('#sgo').onclick=go;$('#sq-in').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+
+function setSleep(v){
+  sleepAll=v;store.set('totality_sleep',v);
+  const b=$('#zz');b.classList.toggle('on',v);b.textContent=v?'\u2600\ufe0f Wake':'\ud83d\ude34 Sleep';
+  dogs.forEach(d=>{d.tx=d.x;d.ty=d.y;if(!d.drag)d.set(v?'sleep':'idle',v?9e9:1+Math.random()*2)});
+  if(v)dogs[0].say("Resting right here, sir.",3000);else say("Back on patrol, sir.");
+}
+$('#zz').onclick=()=>setSleep(!sleepAll);
+dogs.push(new Dog('b',SW()*.38,SH()*.5),new Dog('w',SW()*.55,SH()*.58));
+if(store.get('totality_sleep',false))setSleep(true);
+setTimeout(()=>{if(!sleepAll)dogs[0].say("Good day, sir. The Divine Dogs, reporting for duty.")},600);
+setTimeout(()=>{if(!sleepAll)dogs[1].say("Both of us, at your service.")},2400);
+if(window.native){
+  if(window.native.onToggleSleep)window.native.onToggleSleep(()=>setSleep(!sleepAll));
+  let ign=null;const setI=v=>{if(v!==ign){ign=v;window.native.setIgnore(v)}};
+  setI(true);
+  addEventListener('mousemove',e=>{const over=e.target.closest&&e.target.closest('.pet,#panel');setI(!(over||dogs.some(d=>d.drag)))});
+  document.documentElement.addEventListener('mouseleave',()=>{if(!dogs.some(d=>d.drag))setI(true)});
+  const q=document.createElement('button');q.textContent='\u23fb';q.title='Dismiss the dogs (quit)';q.onclick=()=>window.native.quit();
+  const hd=$('#panel .head'),cl=$('#close');if(hd&&cl&&cl.parentNode===hd)hd.insertBefore(q,cl);
+}
+if(window.native)setInterval(()=>frame(performance.now()),16);else requestAnimationFrame(frame);
+</script>
+</body>
+</html>
